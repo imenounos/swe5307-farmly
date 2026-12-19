@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Cart &amp; Checkout — Farmly{% endblock %}
+{% block content %}
+<h1>Your order</h1>
+<p class="subtitle" id="cart-subtitle">Pay on delivery.</p>
+<div id="cart-root"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const DELIVERY_FEE = {{ delivery_fee }};
+
+function renderCart() {
+  const root = document.getElementById('cart-root');
+  const cart = Farmly.getCart();
+  if (!cart.items.length) {
+    root.innerHTML = '<div class="empty-state">Your cart is empty. <a href="/browse">Browse producers</a> to add fresh items.</div>';
+    return;
+  }
+  document.getElementById('cart-subtitle').textContent = `From ${cart.producer_name} — pay on delivery.`;
+  const subtotal = cart.items.reduce((s, i) => s + i.price * i.quantity, 0);
+  const total = subtotal + DELIVERY_FEE;
+
+  root.innerHTML = `
+    <div class="split split-cart">
+      <div class="grid">
+        ${cart.items.map((item, idx) => `
+          <div class="card row-between">
+            <div>
+              <h3>${Farmly.escapeHtml(item.name)}</h3>
+              <p class="meta">&euro;${item.price.toFixed(2)} each</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="changeQty(${idx}, -1)">-</button>
+              <strong>${item.quantity}</strong>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="changeQty(${idx}, 1)">+</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="removeItem(${idx})">Remove</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="card">
+        <h2>Summary</h2>
+        <div class="row-between"><span>Subtotal</span><strong>&euro;${subtotal.toFixed(2)}</strong></div>
+        <div class="row-between"><span>Delivery fee</span><strong>&euro;${DELIVERY_FEE.toFixed(2)}</strong></div>
+        <hr style="border:none;border-top:1px solid var(--border);margin:10px 0;">
+        <div class="row-between"><span>Total</span><strong>&euro;${total.toFixed(2)}</strong></div>
+
+        <form id="checkout-form" style="margin-top:16px;">
+          <div class="field">
+            <label for="delivery_address">Delivery address</label>
+            <input id="delivery_address" type="text" required placeholder="Charilaou Trikoupi 45, Athens">
+          </div>
+          <div class="card" style="background:var(--primary-soft);padding:12px;margin-bottom:14px;">
+            <strong>&#9679; Pay on delivery</strong> (cash or card to the courier)
+          </div>
+          <p id="checkout-error" class="error-text" role="alert"></p>
+          <button type="submit" class="btn btn-primary btn-block">Place order</button>
+        </form>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('checkout-error');
+    errEl.textContent = '';
+    try {
+      const res = await Farmly.api('/api/orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          producer_id: cart.producer_id,
+          delivery_address: document.getElementById('delivery_address').value,
+          items: cart.items.map(i => ({ product_id: i.product_id, quantity: i.quantity }))
+        })
+      });
+      Farmly.clearCart();
+      Farmly.toast(`Order ${res.order_number} placed!`);
+      window.location.href = '/orders';
+    } catch (err) {
+      errEl.textContent = err.message;
+    }
+  });
+}
+
+function changeQty(idx, delta) {
+  const cart = Farmly.getCart();
+  cart.items[idx].quantity += delta;
+  if (cart.items[idx].quantity <= 0) cart.items.splice(idx, 1);
+  if (!cart.items.length) cart.producer_id = null;
+  Farmly.saveCart(cart);
+  renderCart();
+}
+function removeItem(idx) {
+  const cart = Farmly.getCart();
+  cart.items.splice(idx, 1);
+  if (!cart.items.length) cart.producer_id = null;
+  Farmly.saveCart(cart);
+  renderCart();
+}
+renderCart();
+</script>
+{% endblock %}

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}Farmly — Local Producer Marketplace{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="{{ url_for('landing') }}" class="brand" aria-label="Farmly home">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Farmly</span>
+      </a>
+
+      <nav class="desktop-nav" aria-label="Primary navigation">
+        {% if current_user %}
+          {% if current_user.role == 'member' %}
+            <a href="{{ url_for('member_browse') }}" class="{% if request.endpoint == 'member_browse' %}active{% endif %}">Browse</a>
+            <a href="{{ url_for('map_page') }}" class="{% if request.endpoint == 'map_page' %}active{% endif %}">Map</a>
+            <a href="{{ url_for('favorites_page') }}" class="{% if request.endpoint == 'favorites_page' %}active{% endif %}">Favourites</a>
+            <a href="{{ url_for('member_orders_page') }}" class="{% if request.endpoint == 'member_orders_page' %}active{% endif %}">My orders</a>
+            <a href="{{ url_for('cart_page') }}" class="{% if request.endpoint == 'cart_page' %}active{% endif %}">Cart <span class="cart-count"></span></a>
+          {% elif current_user.role == 'producer' %}
+            <a href="{{ url_for('producer_dashboard') }}" class="{% if request.endpoint == 'producer_dashboard' %}active{% endif %}">Pending orders</a>
+            <a href="{{ url_for('producer_products_page') }}" class="{% if request.endpoint == 'producer_products_page' %}active{% endif %}">My products</a>
+            <a href="{{ url_for('producer_history_page') }}" class="{% if request.endpoint == 'producer_history_page' %}active{% endif %}">Order history</a>
+          {% elif current_user.role == 'transporter' %}
+            <a href="{{ url_for('transporter_dashboard') }}" class="active">Deliveries</a>
+          {% elif current_user.role == 'admin' %}
+            <a href="{{ url_for('admin_users_page') }}" class="active">Users</a>
+          {% endif %}
+        {% endif %}
+      </nav>
+
+      <div class="header-actions">
+        {% if current_user %}
+          <span class="user-chip">{{ current_user.full_name }} ({{ current_user.role|capitalize }})</span>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="Farmly.logout()">Log out</button>
+        {% else %}
+          <a href="{{ url_for('login_page') }}" class="btn btn-secondary btn-sm">Sign in</a>
+          <a href="{{ url_for('register_page') }}" class="btn btn-primary btn-sm">Join</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <main id="main-content" class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    &copy; 2026 Farmly &middot; Local Farmer &amp; Producer Marketplace &middot; SWE5307 Assessment 2
+  </footer>
+
+  {% if current_user %}
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    {% if current_user.role == 'member' %}
+      <a href="{{ url_for('member_browse') }}" class="{% if request.endpoint == 'member_browse' %}active{% endif %}">Browse</a>
+      <a href="{{ url_for('map_page') }}" class="{% if request.endpoint == 'map_page' %}active{% endif %}">Map</a>
+      <a href="{{ url_for('favorites_page') }}" class="{% if request.endpoint == 'favorites_page' %}active{% endif %}">Favs</a>
+      <a href="{{ url_for('member_orders_page') }}" class="{% if request.endpoint == 'member_orders_page' %}active{% endif %}">Orders</a>
+      <a href="{{ url_for('cart_page') }}" class="{% if request.endpoint == 'cart_page' %}active{% endif %}">Cart <span class="cart-count"></span></a>
+    {% elif current_user.role == 'producer' %}
+      <a href="{{ url_for('producer_dashboard') }}" class="{% if request.endpoint == 'producer_dashboard' %}active{% endif %}">Pending</a>
+      <a href="{{ url_for('producer_products_page') }}" class="{% if request.endpoint == 'producer_products_page' %}active{% endif %}">Products</a>
+      <a href="{{ url_for('producer_history_page') }}" class="{% if request.endpoint == 'producer_history_page' %}active{% endif %}">History</a>
+    {% elif current_user.role == 'transporter' %}
+      <a href="{{ url_for('transporter_dashboard') }}" class="active">Deliveries</a>
+    {% elif current_user.role == 'admin' %}
+      <a href="{{ url_for('admin_users_page') }}" class="active">Users</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

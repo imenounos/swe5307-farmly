@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>Fresh from the farm, straight to your door</h1>
+  <p class="subtitle">Order directly from local farmers and producers across Greece. Pay on delivery.</p>
+  <div class="hero-actions">
+    <a href="{{ url_for('register_page') }}?role=member" class="btn btn-primary">Create member account</a>
+    <a href="{{ url_for('register_page') }}?role=producer" class="btn btn-secondary">I am a producer</a>
+  </div>
+</section>
+
+<h2>Why Farmly?</h2>
+<div class="grid grid-3">
+  <div class="card">
+    <h3>See producers on a map</h3>
+    <p class="meta">Find local farms near you and discover exactly where your food comes from.</p>
+  </div>
+  <div class="card">
+    <h3>Save your favourites</h3>
+    <p class="meta">Keep your trusted producers one tap away and leave verified reviews after delivery.</p>
+  </div>
+  <div class="card">
+    <h3>Pay on delivery</h3>
+    <p class="meta">No online payment needed. Order easily and pay the courier when your food arrives.</p>
+  </div>
+</div>
+
+<h2>Featured producers</h2>
+<div class="grid grid-3">
+  {% for p in featured %}
+  <div class="card">
+    <h3>{{ p.farm_name }}</h3>
+    <p class="meta">{{ p.category }} &middot; {{ p.location_text }}</p>
+    <p class="meta">&#9733; {{ p.avg_rating }} ({{ p.review_count }} reviews)</p>
+    <a href="{{ url_for('login_page') }}" class="btn btn-secondary btn-sm">Sign in to browse</a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

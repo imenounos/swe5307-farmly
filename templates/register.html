@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Create account — Farmly{% endblock %}
+{% block content %}
+<div class="card form-card">
+  <h1>Create your account</h1>
+  <p class="subtitle">Join Farmly as a member or local producer.</p>
+
+  <form id="register-form">
+    <div class="field">
+      <label for="role">I want to join as</label>
+      <select id="role">
+        <option value="member">Member (buy from producers)</option>
+        <option value="producer">Producer (sell my products)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="full_name">Full name</label>
+      <input id="full_name" type="text" required placeholder="Nikos Georgiou">
+    </div>
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" type="email" required placeholder="name@example.com">
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" type="password" required minlength="6" placeholder="At least 6 characters">
+    </div>
+
+    <div id="producer-fields" style="display:none;">
+      <div class="field">
+        <label for="farm_name">Farm / business name</label>
+        <input id="farm_name" type="text" placeholder="Papadaki Farm">
+      </div>
+      <div class="field">
+        <label for="category">Main category</label>
+        <select id="category">
+          <option>Olive Oil &amp; Honey</option>
+          <option>Vegetables</option>
+          <option>Dairy</option>
+          <option>Fruits</option>
+          <option>Bakery</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="location_text">Location (shown on map)</label>
+        <input id="location_text" type="text" placeholder="Chania, Crete">
+      </div>
+    </div>
+
+    <p id="reg-error" class="error-text" role="alert"></p>
+    <button type="submit" class="btn btn-primary btn-block">Create account</button>
+  </form>
+  <p class="helper-text" style="margin-top:16px;">Already have an account? <a href="{{ url_for('login_page') }}">Sign in</a></p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const roleSel = document.getElementById('role');
+const prodFields = document.getElementById('producer-fields');
+const params = new URLSearchParams(window.location.search);
+if (params.get('role') === 'producer') roleSel.value = 'producer';
+function syncRole() { prodFields.style.display = roleSel.value === 'producer' ? 'block' : 'none'; }
+roleSel.addEventListener('change', syncRole);
+syncRole();
+
+document.getElementById('register-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = document.getElementById('reg-error');
+  errEl.textContent = '';
+  try {
+    const data = await Farmly.api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        role: roleSel.value,
+        full_name: document.getElementById('full_name').value,
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value,
+        farm_name: document.getElementById('farm_name').value,
+        category: document.getElementById('category').value,
+        location_text: document.getElementById('location_text').value
+      })
+    });
+    window.location.href = data.redirect;
+  } catch (err) {
+    errEl.textContent = err.message;
+  }
+});
+</script>
+{% endblock %}

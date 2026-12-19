@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Producer — Farmly{% endblock %}
+{% block content %}
+<div id="profile-root">Loading producer...</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const PRODUCER_ID = {{ producer_id }};
+async function loadProfile() {
+  const root = document.getElementById('profile-root');
+  try {
+    const { producer, products, reviews } = await Farmly.api(`/api/producers/${PRODUCER_ID}`);
+    root.innerHTML = `
+      <div class="card" style="margin-bottom:20px;">
+        <div class="row-between">
+          <div>
+            <h1>${Farmly.escapeHtml(producer.farm_name)}</h1>
+            <p class="meta">${Farmly.escapeHtml(producer.category)} &middot; ${Farmly.escapeHtml(producer.location_text)} &middot; &#9733; ${producer.avg_rating} (${producer.review_count} reviews)</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="btn btn-secondary btn-sm" href="/map">On map</a>
+            <button type="button" class="btn btn-secondary btn-sm" id="fav-btn">${producer.is_favorite ? '&#9829; Favourited' : '&#9825; Add to favourites'}</button>
+          </div>
+        </div>
+        <p>${Farmly.escapeHtml(producer.description || '')}</p>
+      </div>
+
+      <h2>Products</h2>
+      <div class="grid grid-3">
+        ${products.length ? products.map(pr => `
+          <article class="card">
+            <h3>${Farmly.escapeHtml(pr.name)}</h3>
+            <p class="meta">${Farmly.escapeHtml(pr.description || '')}</p>
+            <p><strong>&euro;${Number(pr.price).toFixed(2)}</strong> / ${Farmly.escapeHtml(pr.unit)}</p>
+            <p class="meta">${pr.stock > 0 ? `${pr.stock} in stock` : '<span class="badge badge-blocked">Out of stock</span>'}</p>
+            <button type="button" class="btn btn-primary btn-sm" ${pr.stock <= 0 ? 'disabled' : ''} onclick='Farmly.addToCart(${producer.id}, ${JSON.stringify(producer.farm_name)}, ${JSON.stringify(pr)})'>Add to cart</button>
+          </article>
+        `).join('') : '<div class="empty-state">No products listed yet.</div>'}
+      </div>
+
+      <h2>Reviews</h2>
+      <div class="grid">
+        ${reviews.length ? reviews.map(r => `
+          <article class="card">
+            <div class="row-between">
+              <strong>${Farmly.escapeHtml(r.member_name)}</strong>
+              <span class="badge">${'&#9733;'.repeat(r.rating)}</span>
+            </div>
+            <p style="margin:8px 0 4px;">${Farmly.escapeHtml(r.comment)}</p>
+            <span class="meta">${Farmly.escapeHtml(r.created_at)}</span>
+          </article>
+        `).join('') : '<div class="empty-state">No reviews yet.</div>'}
+      </div>
+    `;
+    document.getElementById('fav-btn').addEventListener('click', async (e) => {
+      const res = await Farmly.api(`/api/favorites/${PRODUCER_ID}`, { method: 'POST' });
+      e.target.innerHTML = res.is_favorite ? '&#9829; Favourited' : '&#9825; Add to favourites';
+      Farmly.toast(res.is_favorite ? 'Saved to favourites' : 'Removed from favourites');
+    });
+  } catch (e) {
+    root.innerHTML = `<div class="empty-state">${Farmly.escapeHtml(e.message)}</div>`;
+  }
+}
+loadProfile();
+</script>
+{% endblock %}

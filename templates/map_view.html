@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Producers Map — Farmly{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+{% endblock %}
+{% block content %}
+<h1>Producers on the map</h1>
+<p class="subtitle">Explore farm locations across Greece using OpenStreetMap.</p>
+
+<div class="split split-map">
+  <div id="map-list" class="grid"></div>
+  <div id="farm-map" aria-label="Interactive map of Farmly producers"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+async function initMap() {
+  const map = L.map('farm-map').setView([38.0, 23.7], 6);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  const { producers } = await Farmly.api('/api/producers');
+  const listEl = document.getElementById('map-list');
+  const bounds = [];
+
+  listEl.innerHTML = producers.map(p => `
+    <div class="card">
+      <h3>${Farmly.escapeHtml(p.farm_name)}</h3>
+      <p class="meta">${Farmly.escapeHtml(p.category)} &middot; ${Farmly.escapeHtml(p.location_text)}</p>
+      <a class="btn btn-primary btn-sm" href="/producers/${p.id}">View farm</a>
+    </div>
+  `).join('');
+
+  producers.forEach(p => {
+    const marker = L.marker([p.latitude, p.longitude]).addTo(map);
+    marker.bindPopup(`<strong>${Farmly.escapeHtml(p.farm_name)}</strong><br>${Farmly.escapeHtml(p.location_text)}<br><a href="/producers/${p.id}">View products</a>`);
+    bounds.push([p.latitude, p.longitude]);
+  });
+  if (bounds.length) map.fitBounds(bounds, { padding: [30, 30] });
+}
+initMap();
+</script>
+{% endblock %}

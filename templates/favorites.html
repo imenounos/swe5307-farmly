@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Favourites — Farmly{% endblock %}
+{% block content %}
+<h1>My favourites</h1>
+<p class="subtitle">Trusted producers you have saved.</p>
+<div id="fav-list" class="grid grid-3">Loading...</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function loadFavs() {
+  const el = document.getElementById('fav-list');
+  const { favorites } = await Farmly.api('/api/favorites');
+  if (!favorites.length) {
+    el.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">No favourites yet. Browse producers and tap the heart icon to save them.</div>';
+    return;
+  }
+  el.innerHTML = favorites.map(p => `
+    <article class="card">
+      <h3>${Farmly.escapeHtml(p.farm_name)}</h3>
+      <p class="meta">${Farmly.escapeHtml(p.category)} &middot; ${Farmly.escapeHtml(p.location_text)}</p>
+      <p class="meta">&#9733; ${p.avg_rating} (${p.review_count} reviews)</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn btn-primary btn-sm" href="/producers/${p.id}">View farm</a>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="removeFav(${p.id})">Remove</button>
+      </div>
+    </article>
+  `).join('');
+}
+async function removeFav(id) {
+  await Farmly.api(`/api/favorites/${id}`, { method: 'POST' });
+  Farmly.toast('Removed from favourites');
+  loadFavs();
+}
+loadFavs();
+</script>
+{% endblock %}
