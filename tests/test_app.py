@@ -28,20 +28,20 @@ def test_landing_and_security_headers(client):
 def test_auth_and_sql_injection_defense(client):
     bad = login(client, "' OR 1=1 --", "anything")
     assert bad.status_code == 401
-    good = login(client, "nikos@farmly.gr", "Member123!")
+    good = login(client, "donald@farmly.gr", "NYC_Password123!")
     assert good.status_code == 200
     assert good.get_json()["user"]["role"] == "member"
 
 
 def test_rbac_blocks_wrong_role(client):
-    login(client, "nikos@farmly.gr", "Member123!")
+    login(client, "donald@farmly.gr", "NYC_Password123!")
     resp = client.get("/api/admin/users")
     assert resp.status_code == 403
 
 
 def test_end_to_end_order_workflow(client):
     # Member places order
-    assert login(client, "nikos@farmly.gr", "Member123!").status_code == 200
+    assert login(client, "donald@farmly.gr", "NYC_Password123!").status_code == 200
     producers = client.get("/api/producers").get_json()["producers"]
     assert len(producers) >= 1
     p_detail = client.get(f"/api/producers/{producers[0]['id']}").get_json()
@@ -50,7 +50,7 @@ def test_end_to_end_order_workflow(client):
         "/api/orders",
         json={
             "producer_id": producers[0]["id"],
-            "delivery_address": "10 Test Street, Athens",
+            "delivery_address": "1313 Webfoot Walk, Duckburg, Calisota",
             "items": [{"product_id": product["id"], "quantity": 1}],
         },
     )
@@ -63,34 +63,34 @@ def test_end_to_end_order_workflow(client):
 
     # Producer marks ready
     client.post("/api/auth/logout")
-    login(client, "eleni@farmly.gr", "Producer123!")
+    login(client, "scrooge@farmly.gr", "NYC_Password123!")
     assert client.post(f"/api/producer/orders/{order_id}/ready").status_code == 200
 
     # Transporter picks up and delivers
     client.post("/api/auth/logout")
-    login(client, "dimitris@farmly.gr", "Courier123!")
+    login(client, "launchpad@farmly.gr", "NYC_Password123!")
     assert client.post(f"/api/transporter/orders/{order_id}/pickup").status_code == 200
     assert client.post(f"/api/transporter/orders/{order_id}/deliver").status_code == 200
 
     # Member submits review after delivery
     client.post("/api/auth/logout")
-    login(client, "nikos@farmly.gr", "Member123!")
-    rev_ok = client.post("/api/reviews", json={"order_id": order_id, "rating": 5, "comment": "Great fresh produce!"})
+    login(client, "donald@farmly.gr", "NYC_Password123!")
+    rev_ok = client.post("/api/reviews", json={"order_id": order_id, "rating": 5, "comment": "Great fresh produce from Duckburg!"})
     assert rev_ok.status_code == 201
 
 
 def test_admin_block_and_unblock(client):
-    login(client, "admin@farmly.gr", "Admin123!")
+    login(client, "admin@farmly.gr", "NYC_Password123!")
     users = client.get("/api/admin/users").get_json()["users"]
-    nikos = next(u for u in users if u["email"] == "nikos@farmly.gr")
+    donald = next(u for u in users if u["email"] == "donald@farmly.gr")
 
     # Block
-    assert client.post(f"/api/admin/users/{nikos['id']}/toggle-block").get_json()["is_blocked"] == 1
+    assert client.post(f"/api/admin/users/{donald['id']}/toggle-block").get_json()["is_blocked"] == 1
     client.post("/api/auth/logout")
-    assert login(client, "nikos@farmly.gr", "Member123!").status_code == 403
+    assert login(client, "donald@farmly.gr", "NYC_Password123!").status_code == 403
 
     # Unblock
-    login(client, "admin@farmly.gr", "Admin123!")
-    assert client.post(f"/api/admin/users/{nikos['id']}/toggle-block").get_json()["is_blocked"] == 0
+    login(client, "admin@farmly.gr", "NYC_Password123!")
+    assert client.post(f"/api/admin/users/{donald['id']}/toggle-block").get_json()["is_blocked"] == 0
     client.post("/api/auth/logout")
-    assert login(client, "nikos@farmly.gr", "Member123!").status_code == 200
+    assert login(client, "donald@farmly.gr", "NYC_Password123!").status_code == 200

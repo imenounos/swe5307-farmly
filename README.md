@@ -1,6 +1,6 @@
-# Farmly — Farmer & Producer Marketplace (SWE5307 Assessment 2)
+# Farmly — Farmer & Producer Marketplace (SWE5307 Assessment 2 — v3)
 
-A responsive, accessible Flask + SQLite + JavaScript web application implementing the **Farmly** design from Assessment 1.
+A responsive, accessible Flask + SQLite + JavaScript web application, personalized with Disney Comic Universe demo data.
 
 ## Tech Stack
 - **Backend:** Python 3, Flask
@@ -23,12 +23,14 @@ python app.py
 Open `http://127.0.0.1:5000` in your browser.
 
 ## Demo Accounts
-| Role | Email | Password |
-|---|---|---|
-| Member | `nikos@farmly.gr` | `Member123!` |
-| Producer | `eleni@farmly.gr` | `Producer123!` |
-| Transporter | `dimitris@farmly.gr` | `Courier123!` |
-| Admin | `admin@farmly.gr` | `Admin123!` |
+| Role | Name | Email | Password |
+|---|---|---|---|
+| Member | Donald Duck | `donald@farmly.gr` | `NYC_Password123!` |
+| Producer | Scrooge McDuck | `scrooge@farmly.gr` | `NYC_Password123!` |
+| Producer | Daisy Duck | `daisy@farmly.gr` | `NYC_Password123!` |
+| Producer | Grandma Duck | `grandma@farmly.gr` | `NYC_Password123!` |
+| Transporter | Launchpad McQuack | `launchpad@farmly.gr` | `NYC_Password123!` |
+| Admin | John Menounos | `admin@farmly.gr` | `NYC_Password123!` |
 
 ## Running Tests
 ```bash

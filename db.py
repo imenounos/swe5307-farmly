@@ -27,13 +27,15 @@ def init_db(db_path=None, seed=True):
 
 
 def seed_db(conn):
+    pw = generate_password_hash("NYC_Password123!")
+
     users = [
-        ("Maria Stavrou", "admin@farmly.gr", generate_password_hash("Admin123!"), "admin"),
-        ("Nikos Georgiou", "nikos@farmly.gr", generate_password_hash("Member123!"), "member"),
-        ("Eleni Papadaki", "eleni@farmly.gr", generate_password_hash("Producer123!"), "producer"),
-        ("Kostas Farm", "kostas@farmly.gr", generate_password_hash("Producer123!"), "producer"),
-        ("Maria's Dairy", "maria@farmly.gr", generate_password_hash("Producer123!"), "producer"),
-        ("Dimitris Karras", "dimitris@farmly.gr", generate_password_hash("Courier123!"), "transporter"),
+        ("John Menounos", "admin@farmly.gr", pw, "admin"),
+        ("Donald Duck", "donald@farmly.gr", pw, "member"),
+        ("Scrooge McDuck", "scrooge@farmly.gr", pw, "producer"),
+        ("Daisy Duck", "daisy@farmly.gr", pw, "producer"),
+        ("Grandma Duck", "grandma@farmly.gr", pw, "producer"),
+        ("Launchpad McQuack", "launchpad@farmly.gr", pw, "transporter"),
     ]
     conn.executemany(
         "INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, ?)",
@@ -45,34 +47,34 @@ def seed_db(conn):
 
     profiles = [
         (
-            uid("eleni@farmly.gr"),
-            "Papadaki Family Grove",
+            uid("scrooge@farmly.gr"),
+            "McDuck Money Bin Groves",
             "Olive Oil & Honey",
-            "Cold-pressed extra virgin olive oil and wild Cretan thyme honey harvested by hand in Chania.",
-            "Chania, Crete",
+            "Golden extra virgin olive oil and wild Klondike honey harvested by hand near Killmotor Hill, Duckburg.",
+            "Killmotor Hill, Duckburg",
             35.5138,
             24.0180,
-            "+30 28210 55510",
+            "+1 555 0101",
         ),
         (
-            uid("kostas@farmly.gr"),
-            "Kostas Farm",
+            uid("daisy@farmly.gr"),
+            "Daisy's Duckburg Garden",
             "Vegetables",
-            "Seasonal pesticide-free vegetables picked every morning in Marathon, Attica.",
-            "Marathon, Attica",
+            "Seasonal pesticide-free vegetables picked every morning in Webfoot Meadows, Duckburg.",
+            "Webfoot Meadows, Duckburg",
             38.1526,
             23.9628,
-            "+30 22940 55520",
+            "+1 555 0102",
         ),
         (
-            uid("maria@farmly.gr"),
-            "Maria's Dairy",
+            uid("grandma@farmly.gr"),
+            "Grandma Duck's Farm",
             "Dairy",
-            "Traditional sheep yogurt, aged graviera, and fresh farm dairy from Arachova.",
-            "Arachova, Boeotia",
+            "Traditional farm yogurt, aged Calisota cheeses, and fresh dairy straight from Grandma Duck's barn.",
+            "1212 Country Road, Duckburg",
             38.4810,
             22.5877,
-            "+30 22670 55530",
+            "+1 555 0103",
         ),
     ]
     conn.executemany(
@@ -85,23 +87,23 @@ def seed_db(conn):
     def pid(email):
         return conn.execute(
             """SELECT p.id FROM producer_profiles p
-               JOIN users u ON u.id = p.user_id WHERE u.email = ?""",
+            JOIN users u ON u.id = p.user_id WHERE u.email = ?""",
             (email,),
         ).fetchone()["id"]
 
-    eleni_pid = pid("eleni@farmly.gr")
-    kostas_pid = pid("kostas@farmly.gr")
-    maria_pid = pid("maria@farmly.gr")
+    scrooge_pid = pid("scrooge@farmly.gr")
+    daisy_pid = pid("daisy@farmly.gr")
+    grandma_pid = pid("grandma@farmly.gr")
 
     products = [
-        (eleni_pid, "Extra virgin olive oil 500 ml", "Olive Oil & Honey", "First cold press, Koroneiki variety.", 9.50, "bottle", 40),
-        (eleni_pid, "Thyme honey 450 g", "Olive Oil & Honey", "Unheated wild Cretan thyme honey.", 8.00, "jar", 25),
-        (eleni_pid, "Green cracked olives 500 g", "Olive Oil & Honey", "Cured with lemon and oregano.", 5.20, "jar", 0),
-        (kostas_pid, "Vine-ripened tomatoes 1 kg", "Vegetables", "Picked fresh at dawn.", 3.40, "kg", 30),
-        (kostas_pid, "Organic cucumbers 1 kg", "Vegetables", "Crisp greenhouse cucumbers.", 2.60, "kg", 22),
-        (kostas_pid, "Baby spinach 500 g", "Vegetables", "Washed and ready for salads.", 2.90, "bag", 15),
-        (maria_pid, "Strained sheep yogurt 500 g", "Dairy", "Rich, traditional clay-pot yogurt.", 4.80, "tub", 18),
-        (maria_pid, "Aged graviera cheese 350 g", "Dairy", "Matured 12 months in mountain cellars.", 7.50, "pack", 12),
+        (scrooge_pid, "Number One Dime Olive Oil 500 ml", "Olive Oil & Honey", "First cold press, golden harvest from Killmotor Hill.", 9.50, "bottle", 40),
+        (scrooge_pid, "Golden Klondike Honey 450 g", "Olive Oil & Honey", "Raw wildflower honey inspired by the Klondike creeks.", 8.00, "jar", 25),
+        (scrooge_pid, "Junior Woodchuck Green Olives 500 g", "Olive Oil & Honey", "Cured with lemon and mountain oregano.", 5.20, "jar", 0),
+        (daisy_pid, "Duckburg Vine Tomatoes 1 kg", "Vegetables", "Picked fresh at dawn near Tulebug River.", 3.40, "kg", 30),
+        (daisy_pid, "Gyro's Greenhouse Cucumbers 1 kg", "Vegetables", "Crisp cucumbers grown with Little Helper irrigation.", 2.60, "kg", 22),
+        (daisy_pid, "Webfoot Baby Spinach 500 g", "Vegetables", "Washed and ready for Duckburg salads.", 2.90, "bag", 15),
+        (grandma_pid, "Grandma's Barn Yogurt 500 g", "Dairy", "Rich, traditional strained farm yogurt.", 4.80, "tub", 18),
+        (grandma_pid, "Calisota Aged Cheese 350 g", "Dairy", "Matured 12 months in Grandma Duck's cellar.", 7.50, "pack", 12),
     ]
     conn.executemany(
         """INSERT INTO products (producer_id, name, category, description, price, unit, stock)
@@ -109,21 +111,21 @@ def seed_db(conn):
         products,
     )
 
-    nikos_id = uid("nikos@farmly.gr")
-    dimitris_id = uid("dimitris@farmly.gr")
+    donald_id = uid("donald@farmly.gr")
+    launchpad_id = uid("launchpad@farmly.gr")
 
-    conn.execute("INSERT OR IGNORE INTO favorites (member_id, producer_id) VALUES (?, ?)", (nikos_id, eleni_pid))
+    conn.execute("INSERT OR IGNORE INTO favorites (member_id, producer_id) VALUES (?, ?)", (donald_id, scrooge_pid))
 
     # Delivered order (allows existing review)
     cur = conn.execute(
         """INSERT INTO orders
         (order_number, member_id, producer_id, transporter_id, delivery_address, payment_method, subtotal, delivery_fee, total, status)
         VALUES (?, ?, ?, ?, ?, 'Pay on delivery', ?, ?, ?, ?)""",
-        ("FM-1001", nikos_id, eleni_pid, dimitris_id, "Charilaou Trikoupi 45, Pagrati, Athens", 27.00, 3.00, 30.00, "Delivered"),
+        ("FM-1001", donald_id, scrooge_pid, launchpad_id, "1313 Webfoot Walk, Duckburg, Calisota", 27.00, 3.00, 30.00, "Delivered"),
     )
     o1_id = cur.lastrowid
-    p_oil = conn.execute("SELECT id, name, price FROM products WHERE name LIKE 'Extra virgin%'").fetchone()
-    p_honey = conn.execute("SELECT id, name, price FROM products WHERE name LIKE 'Thyme honey%'").fetchone()
+    p_oil = conn.execute("SELECT id, name, price FROM products WHERE name LIKE 'Number One Dime%'").fetchone()
+    p_honey = conn.execute("SELECT id, name, price FROM products WHERE name LIKE 'Golden Klondike%'").fetchone()
     conn.executemany(
         "INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantity, line_total) VALUES (?, ?, ?, ?, ?, ?)",
         [
@@ -133,7 +135,7 @@ def seed_db(conn):
     )
     conn.execute(
         "INSERT INTO reviews (order_id, member_id, producer_id, rating, comment) VALUES (?, ?, ?, ?, ?)",
-        (o1_id, nikos_id, eleni_pid, 5, "Outstanding olive oil and fragrant honey. Fast delivery!"),
+        (o1_id, donald_id, scrooge_pid, 5, "Outstanding golden olive oil and Klondike honey. Quacking fast delivery by Launchpad!"),
     )
 
     # Ready order (for transporter to pick up)
@@ -141,11 +143,11 @@ def seed_db(conn):
         """INSERT INTO orders
         (order_number, member_id, producer_id, delivery_address, payment_method, subtotal, delivery_fee, total, status)
         VALUES (?, ?, ?, ?, 'Pay on delivery', ?, ?, ?, ?)""",
-        ("FM-1002", nikos_id, kostas_pid, "Charilaou Trikoupi 45, Pagrati, Athens", 8.90, 3.00, 11.90, "Ready"),
+        ("FM-1002", donald_id, daisy_pid, "1313 Webfoot Walk, Duckburg, Calisota", 6.30, 3.00, 9.30, "Ready"),
     )
     o2_id = cur2.lastrowid
-    p_tom = conn.execute("SELECT id, name, price FROM products WHERE name LIKE 'Vine-ripened%'").fetchone()
-    p_spin = conn.execute("SELECT id, name, price FROM products WHERE name LIKE 'Baby spinach%'").fetchone()
+    p_tom = conn.execute("SELECT id, name, price FROM products WHERE name LIKE 'Duckburg Vine%'").fetchone()
+    p_spin = conn.execute("SELECT id, name, price FROM products WHERE name LIKE 'Webfoot Baby%'").fetchone()
     conn.executemany(
         "INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantity, line_total) VALUES (?, ?, ?, ?, ?, ?)",
         [
@@ -159,7 +161,7 @@ def seed_db(conn):
         """INSERT INTO orders
         (order_number, member_id, producer_id, delivery_address, payment_method, subtotal, delivery_fee, total, status)
         VALUES (?, ?, ?, ?, 'Pay on delivery', ?, ?, ?, ?)""",
-        ("FM-1003", nikos_id, eleni_pid, "Charilaou Trikoupi 45, Pagrati, Athens", 9.50, 3.00, 12.50, "Pending"),
+        ("FM-1003", donald_id, scrooge_pid, "1313 Webfoot Walk, Duckburg, Calisota", 9.50, 3.00, 12.50, "Pending"),
     )
     o3_id = cur3.lastrowid
     conn.execute(
