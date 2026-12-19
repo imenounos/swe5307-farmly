@@ -1,4 +1,4 @@
-# Farmly — Farmer & Producer Marketplace (SWE5307 Assessment 2 — v3)
+# Farmly — Farmer & Producer Marketplace (SWE5307 Assessment 2 — v2)
 
 A responsive, accessible Flask + SQLite + JavaScript web application, personalized with Disney Comic Universe demo data.
 
