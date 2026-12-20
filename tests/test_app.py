@@ -40,16 +40,18 @@ def test_rbac_blocks_wrong_role(client):
 
 
 def test_end_to_end_order_workflow(client):
+    def test_end_to_end_order_workflow(client):
     # Member places order
     assert login(client, "donald@farmly.gr", "NYC_Password123!").status_code == 200
     producers = client.get("/api/producers").get_json()["producers"]
-    assert len(producers) >= 1
-    p_detail = client.get(f"/api/producers/{producers[0]['id']}").get_json()
+    # Order from Scrooge's farm, since Scrooge marks it ready below.
+    scrooge = next(p for p in producers if p["farm_name"] == "McDuck Money Bin Groves")
+    p_detail = client.get(f"/api/producers/{scrooge['id']}").get_json()
     product = next(pr for pr in p_detail["products"] if pr["stock"] > 0)
     order_resp = client.post(
         "/api/orders",
         json={
-            "producer_id": producers[0]["id"],
+            "producer_id": scrooge["id"],
             "delivery_address": "1313 Webfoot Walk, Duckburg, Calisota",
             "items": [{"product_id": product["id"], "quantity": 1}],
         },
