@@ -18,8 +18,9 @@
     <button type="submit" class="btn btn-primary btn-block">Sign in</button>
   </form>
 
-  <p class="helper-text" style="margin-top:16px;">New to Farmly? <a href="{{ url_for('register_page') }}">Create an account</a></p>
+  <p class="helper-text" style="margin-top:16px;">New to Farmly? <a href="{{ url_for('pages.register_page') }}">Create an account</a></p>
 
+  {% if show_demo_accounts %}
   <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;">
   <p class="helper-text"><strong>Demo accounts:</strong><br>
     Member: <code>donald@farmly.gr</code> / <code>NYC_Password123!</code><br>
@@ -27,6 +28,7 @@
     Transporter: <code>launchpad@farmly.gr</code> / <code>NYC_Password123!</code><br>
     Admin: <code>admin@farmly.gr</code> / <code>NYC_Password123!</code>
   </p>
+  {% endif %}
 </div>
 {% endblock %}
 {% block scripts %}
@@ -35,18 +37,21 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const errEl = document.getElementById('login-error');
   errEl.textContent = '';
-  try {
-    const data = await Farmly.api('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({
-        email: document.getElementById('email').value,
-        password: document.getElementById('password').value
-      })
-    });
-    window.location.href = data.redirect;
-  } catch (err) {
-    errEl.textContent = err.message;
-  }
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  await Farmly.withDisabledButton(submitBtn, async () => {
+    try {
+      const data = await Farmly.api('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value
+        })
+      });
+      window.location.href = data.redirect;
+    } catch (err) {
+      errEl.textContent = err.message;
+    }
+  });
 });
 </script>
 {% endblock %}

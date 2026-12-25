@@ -4,8 +4,8 @@
   <h1>Fresh from the farm, straight to your door</h1>
   <p class="subtitle">Order directly from local farmers and producers across Greece. Pay on delivery.</p>
   <div class="hero-actions">
-    <a href="{{ url_for('register_page') }}?role=member" class="btn btn-primary">Create member account</a>
-    <a href="{{ url_for('register_page') }}?role=producer" class="btn btn-secondary">I am a producer</a>
+    <a href="{{ url_for('pages.register_page') }}?role=member" class="btn btn-primary">Create member account</a>
+    <a href="{{ url_for('pages.register_page') }}?role=producer" class="btn btn-secondary">I am a producer</a>
   </div>
 </section>
 
@@ -32,7 +32,7 @@
     <h3>{{ p.farm_name }}</h3>
     <p class="meta">{{ p.category }} &middot; {{ p.location_text }}</p>
     <p class="meta">&#9733; {{ p.avg_rating }} ({{ p.review_count }} reviews)</p>
-    <a href="{{ url_for('login_page') }}" class="btn btn-secondary btn-sm">Sign in to browse</a>
+    <a href="{{ url_for('pages.login_page') }}" class="btn btn-secondary btn-sm">Sign in to browse</a>
   </div>
   {% endfor %}
 </div>

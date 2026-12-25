@@ -1,5 +1,7 @@
 // Farmly shared frontend helpers (Vanilla JS + Fetch)
 const Farmly = {
+  _lastFocused: null,
+
   csrfToken() {
     const meta = document.querySelector('meta[name="csrf-token"]');
     return meta ? meta.getAttribute('content') : '';
@@ -16,6 +18,23 @@ const Farmly = {
       throw new Error(data.error || 'Request failed.');
     }
     return data;
+  },
+
+  debounce(fn, delay = 220) {
+    let timer = null;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), delay);
+    };
+  },
+
+  async withDisabledButton(btn, fn) {
+    if (btn) btn.disabled = true;
+    try {
+      return await fn();
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   },
 
   toast(message) {
@@ -36,7 +55,8 @@ const Farmly = {
   badgeClass(status) {
     const s = (status || '').toLowerCase();
     if (s === 'pending') return 'badge badge-pending';
-    if (s === 'ready' || s === 'picked up') return 'badge badge-ready';
+    if (s === 'ready') return 'badge badge-ready';
+    if (s === 'picked up') return 'badge badge-picked';
     if (s === 'delivered' || s === 'active') return 'badge badge-delivered';
     if (s === 'blocked') return 'badge badge-blocked';
     return 'badge';
@@ -107,6 +127,7 @@ const Farmly = {
   openModal(id) {
     const el = document.getElementById(id);
     if (!el) return;
+    this._lastFocused = document.activeElement;
     el.classList.add('open');
     el.setAttribute('aria-hidden', 'false');
     const first = el.querySelector('button, input, select, textarea');
@@ -118,17 +139,38 @@ const Farmly = {
     if (!el) return;
     el.classList.remove('open');
     el.setAttribute('aria-hidden', 'true');
+    if (this._lastFocused && typeof this._lastFocused.focus === 'function') {
+      this._lastFocused.focus();
+      this._lastFocused = null;
+    }
   }
 };
 
 document.addEventListener('DOMContentLoaded', () => {
   Farmly.updateCartCount();
   document.addEventListener('keydown', (e) => {
+    const openModal = document.querySelector('.modal-backdrop.open');
+    if (!openModal) return;
+
     if (e.key === 'Escape') {
-      document.querySelectorAll('.modal-backdrop.open').forEach(m => {
-        m.classList.remove('open');
-        m.setAttribute('aria-hidden', 'true');
-      });
+      Farmly.closeModal(openModal.id);
+      return;
+    }
+
+    if (e.key === 'Tab') {
+      const focusable = Array.from(
+        openModal.querySelectorAll('a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])')
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
   });
 });

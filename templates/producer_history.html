@@ -9,23 +9,28 @@
 <script>
 async function loadHistory() {
   const root = document.getElementById('history-root');
-  const { orders } = await Farmly.api('/api/producer/orders?status=history');
-  if (!orders.length) {
-    root.innerHTML = '<div class="empty-state">No fulfilled or in-transit orders yet.</div>';
-    return;
+  try {
+    const { orders } = await Farmly.api('/api/producer/orders?status=history');
+    if (!orders.length) {
+      root.innerHTML = '<div class="empty-state">No fulfilled or in-transit orders yet.</div>';
+      return;
+    }
+    root.innerHTML = orders.map(o => `
+      <article class="card">
+        <div class="row-between">
+          <h3>${Farmly.escapeHtml(o.order_number)} &middot; ${Farmly.escapeHtml(o.member_name)}</h3>
+          <span class="${Farmly.badgeClass(o.status)}">${Farmly.escapeHtml(o.status)}</span>
+        </div>
+        <p class="meta">Total: <strong>&euro;${Number(o.total).toFixed(2)}</strong> &middot; ${Farmly.escapeHtml(o.delivery_address)}</p>
+        <ul style="margin:8px 0;padding-left:18px;">
+          ${o.items.map(i => `<li>${i.quantity} &times; ${Farmly.escapeHtml(i.product_name)}</li>`).join('')}
+        </ul>
+      </article>
+    `).join('');
+  } catch (e) {
+    root.innerHTML = `<div class="empty-state">${Farmly.escapeHtml(e.message)}</div>`;
+    Farmly.toast(e.message);
   }
-  root.innerHTML = orders.map(o => `
-    <article class="card">
-      <div class="row-between">
-        <h3>${Farmly.escapeHtml(o.order_number)} &middot; ${Farmly.escapeHtml(o.member_name)}</h3>
-        <span class="${Farmly.badgeClass(o.status)}">${Farmly.escapeHtml(o.status)}</span>
-      </div>
-      <p class="meta">Total: <strong>&euro;${Number(o.total).toFixed(2)}</strong> &middot; ${Farmly.escapeHtml(o.delivery_address)}</p>
-      <ul style="margin:8px 0;padding-left:18px;">
-        ${o.items.map(i => `<li>${i.quantity} &times; ${Farmly.escapeHtml(i.product_name)}</li>`).join('')}
-      </ul>
-    </article>
-  `).join('');
 }
 loadHistory();
 </script>

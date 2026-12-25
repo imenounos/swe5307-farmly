@@ -17,8 +17,8 @@ CREATE TABLE IF NOT EXISTS producer_profiles (
     category TEXT NOT NULL,
     description TEXT DEFAULT '',
     location_text TEXT NOT NULL,
-    latitude REAL NOT NULL,
-    longitude REAL NOT NULL,
+    latitude REAL NOT NULL CHECK(latitude BETWEEN -90 AND 90),
+    longitude REAL NOT NULL CHECK(longitude BETWEEN -180 AND 180),
     phone TEXT DEFAULT '',
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
@@ -89,3 +89,12 @@ CREATE TABLE IF NOT EXISTS reviews (
     FOREIGN KEY (member_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (producer_id) REFERENCES producer_profiles(id) ON DELETE CASCADE
 );
+
+-- Indexes for common foreign-key joins and queue filters
+CREATE INDEX IF NOT EXISTS idx_products_producer_id ON products(producer_id);
+CREATE INDEX IF NOT EXISTS idx_orders_member_id ON orders(member_id);
+CREATE INDEX IF NOT EXISTS idx_orders_producer_status ON orders(producer_id, status);
+CREATE INDEX IF NOT EXISTS idx_orders_transporter_status ON orders(transporter_id, status);
+CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id);
+CREATE INDEX IF NOT EXISTS idx_favorites_member_id ON favorites(member_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_producer_id ON reviews(producer_id);

@@ -45,6 +45,7 @@ def app(seeded_db_path):
     """Seeded Flask app in testing mode backed by an isolated temp SQLite DB."""
     return create_app({
         "TESTING": True,
+        "CSRF_ENABLED": False,
         "DB_PATH": seeded_db_path,
         "SEED_DB": False,
         "SECRET_KEY": "test-secret-key",
@@ -56,6 +57,7 @@ def empty_app(db_path):
     """Unseeded Flask app with initialized schema only."""
     return create_app({
         "TESTING": True,
+        "CSRF_ENABLED": False,
         "DB_PATH": db_path,
         "SEED_DB": False,
         "SECRET_KEY": "test-secret-key",
@@ -64,9 +66,10 @@ def empty_app(db_path):
 
 @pytest.fixture
 def csrf_app(seeded_db_path):
-    """Seeded Flask app with TESTING=False so CSRF checks are strictly enforced."""
+    """Seeded Flask app with CSRF checks strictly enforced."""
     return create_app({
         "TESTING": False,
+        "CSRF_ENABLED": True,
         "DB_PATH": seeded_db_path,
         "SEED_DB": False,
         "SECRET_KEY": "test-csrf-secret-key",

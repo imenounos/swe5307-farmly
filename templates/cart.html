@@ -65,21 +65,24 @@ function renderCart() {
     e.preventDefault();
     const errEl = document.getElementById('checkout-error');
     errEl.textContent = '';
-    try {
-      const res = await Farmly.api('/api/orders', {
-        method: 'POST',
-        body: JSON.stringify({
-          producer_id: cart.producer_id,
-          delivery_address: document.getElementById('delivery_address').value,
-          items: cart.items.map(i => ({ product_id: i.product_id, quantity: i.quantity }))
-        })
-      });
-      Farmly.clearCart();
-      Farmly.toast(`Order ${res.order_number} placed!`);
-      window.location.href = '/orders';
-    } catch (err) {
-      errEl.textContent = err.message;
-    }
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    await Farmly.withDisabledButton(submitBtn, async () => {
+      try {
+        const res = await Farmly.api('/api/orders', {
+          method: 'POST',
+          body: JSON.stringify({
+            producer_id: cart.producer_id,
+            delivery_address: document.getElementById('delivery_address').value,
+            items: cart.items.map(i => ({ product_id: i.product_id, quantity: i.quantity }))
+          })
+        });
+        Farmly.clearCart();
+        Farmly.toast(`Order ${res.order_number} placed!`);
+        window.location.href = '/orders';
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    });
   });
 }
 

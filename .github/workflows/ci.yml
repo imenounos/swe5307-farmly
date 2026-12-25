@@ -34,7 +34,7 @@ jobs:
 
       - name: Build and smoke-check app
         run: |
-          python -m compileall -q app.py db.py tests
+          python -m compileall -q app.py db.py constants.py security.py routes tests
           python -c "
           import os, tempfile
           from app import create_app

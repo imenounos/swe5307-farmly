@@ -13,9 +13,9 @@
   <input id="search-input" type="search" aria-label="Search producers or products" placeholder="Search by name, farm, or location..." style="min-height:44px;padding:10px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);width:100%;max-width:420px;">
   <div class="chips" id="category-chips">
     <button type="button" class="chip active" data-cat="All">All</button>
-    <button type="button" class="chip" data-cat="Olive Oil & Honey">Olive Oil &amp; Honey</button>
-    <button type="button" class="chip" data-cat="Vegetables">Vegetables</button>
-    <button type="button" class="chip" data-cat="Dairy">Dairy</button>
+    {% for cat in categories %}
+    <button type="button" class="chip" data-cat="{{ cat }}">{{ cat }}</button>
+    {% endfor %}
   </div>
 </div>
 
@@ -25,6 +25,7 @@
 <script>
 let mode = 'producers';
 let category = 'All';
+let productMap = new Map();
 const resultsEl = document.getElementById('results');
 const searchInput = document.getElementById('search-input');
 
@@ -36,15 +37,17 @@ async function loadResults() {
     const data = await Farmly.api(url);
     const items = mode === 'producers' ? data.producers : data.products;
     if (!items.length) {
+      productMap.clear();
       resultsEl.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">No matching results found. Try a different keyword or category.</div>';
       return;
     }
     if (mode === 'producers') {
+      productMap.clear();
       resultsEl.innerHTML = items.map(p => `
         <article class="card">
           <div class="row-between">
             <h3>${Farmly.escapeHtml(p.farm_name)}</h3>
-            <button type="button" class="btn btn-secondary btn-sm" aria-label="Toggle favourite" onclick="toggleFav(${p.id}, this)">${p.is_favorite ? '&#9829;' : '&#9825;'}</button>
+            <button type="button" class="btn btn-secondary btn-sm" aria-label="Toggle favourite" data-action="toggle-fav" data-producer-id="${p.id}">${p.is_favorite ? '&#9829;' : '&#9825;'}</button>
           </div>
           <p class="meta">${Farmly.escapeHtml(p.category)} &middot; ${Farmly.escapeHtml(p.location_text)}</p>
           <p class="meta">&#9733; ${p.avg_rating} (${p.review_count} reviews)</p>
@@ -52,43 +55,60 @@ async function loadResults() {
         </article>
       `).join('');
     } else {
+      productMap = new Map(items.map(pr => [String(pr.id), pr]));
       resultsEl.innerHTML = items.map(pr => `
         <article class="card">
           <h3>${Farmly.escapeHtml(pr.name)}</h3>
           <p class="meta">${Farmly.escapeHtml(pr.farm_name)} &middot; ${Farmly.escapeHtml(pr.category)}</p>
           <p><strong>&euro;${Number(pr.price).toFixed(2)}</strong> / ${Farmly.escapeHtml(pr.unit)}</p>
           <p class="meta">${pr.stock > 0 ? `${pr.stock} in stock` : '<span class="badge badge-blocked">Out of stock</span>'}</p>
-          <button type="button" class="btn btn-primary btn-sm" ${pr.stock <= 0 ? 'disabled' : ''} onclick='Farmly.addToCart(${pr.producer_id}, ${JSON.stringify(pr.farm_name)}, ${JSON.stringify(pr)})'>Add to cart</button>
+          <button type="button" class="btn btn-primary btn-sm" ${pr.stock <= 0 ? 'disabled' : ''} data-action="add-cart" data-product-id="${pr.id}">Add to cart</button>
         </article>
       `).join('');
     }
   } catch (e) {
+    resultsEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">${Farmly.escapeHtml(e.message)}</div>`;
     Farmly.toast(e.message);
   }
 }
 
-async function toggleFav(id, btn) {
-  try {
-    const res = await Farmly.api(`/api/favorites/${id}`, { method: 'POST' });
-    btn.innerHTML = res.is_favorite ? '&#9829;' : '&#9825;';
-    Farmly.toast(res.is_favorite ? 'Added to favourites' : 'Removed from favourites');
-  } catch (e) {
-    Farmly.toast(e.message);
+resultsEl.addEventListener('click', async (e) => {
+  const favBtn = e.target.closest('[data-action="toggle-fav"]');
+  if (favBtn) {
+    const id = favBtn.dataset.producerId;
+    await Farmly.withDisabledButton(favBtn, async () => {
+      try {
+        const res = await Farmly.api(`/api/favorites/${id}`, { method: 'POST' });
+        favBtn.innerHTML = res.is_favorite ? '&#9829;' : '&#9825;';
+        Farmly.toast(res.is_favorite ? 'Added to favourites' : 'Removed from favourites');
+      } catch (err) {
+        Farmly.toast(err.message);
+      }
+    });
+    return;
   }
+
+  const cartBtn = e.target.closest('[data-action="add-cart"]');
+  if (cartBtn) {
+    const pr = productMap.get(cartBtn.dataset.productId);
+    if (pr) Farmly.addToCart(pr.producer_id, pr.farm_name, pr);
+  }
+});
+
+function setTab(nextMode) {
+  mode = nextMode;
+  const prodTab = document.getElementById('tab-producers');
+  const itemTab = document.getElementById('tab-products');
+  const isProducers = nextMode === 'producers';
+  prodTab.className = isProducers ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm';
+  prodTab.setAttribute('aria-selected', String(isProducers));
+  itemTab.className = isProducers ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm';
+  itemTab.setAttribute('aria-selected', String(!isProducers));
+  loadResults();
 }
 
-document.getElementById('tab-producers').addEventListener('click', (e) => {
-  mode = 'producers';
-  e.target.className = 'btn btn-primary btn-sm';
-  document.getElementById('tab-products').className = 'btn btn-secondary btn-sm';
-  loadResults();
-});
-document.getElementById('tab-products').addEventListener('click', (e) => {
-  mode = 'products';
-  e.target.className = 'btn btn-primary btn-sm';
-  document.getElementById('tab-producers').className = 'btn btn-secondary btn-sm';
-  loadResults();
-});
+document.getElementById('tab-producers').addEventListener('click', () => setTab('producers'));
+document.getElementById('tab-products').addEventListener('click', () => setTab('products'));
 document.querySelectorAll('#category-chips .chip').forEach(ch => {
   ch.addEventListener('click', () => {
     document.querySelectorAll('#category-chips .chip').forEach(c => c.classList.remove('active'));
@@ -97,7 +117,7 @@ document.querySelectorAll('#category-chips .chip').forEach(ch => {
     loadResults();
   });
 });
-searchInput.addEventListener('input', loadResults);
+searchInput.addEventListener('input', Farmly.debounce(loadResults));
 loadResults();
 </script>
 {% endblock %}

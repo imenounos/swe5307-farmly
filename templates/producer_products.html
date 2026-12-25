@@ -18,11 +18,9 @@
       <div class="field"><label for="pm-name">Product name</label><input id="pm-name" required></div>
       <div class="field"><label for="pm-cat">Category</label>
         <select id="pm-cat">
-          <option>Olive Oil &amp; Honey</option>
-          <option>Vegetables</option>
-          <option>Dairy</option>
-          <option>Fruits</option>
-          <option>Bakery</option>
+          {% for cat in categories %}
+          <option value="{{ cat }}">{{ cat }}</option>
+          {% endfor %}
         </select>
       </div>
       <div class="field"><label for="pm-desc">Description</label><textarea id="pm-desc"></textarea></div>
@@ -43,24 +41,29 @@
 let allProducts = [];
 async function loadProducts() {
   const root = document.getElementById('prod-root');
-  const { products } = await Farmly.api('/api/producer/products');
-  allProducts = products;
-  if (!products.length) {
-    root.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">No products yet. Add your first item!</div>';
-    return;
+  try {
+    const { products } = await Farmly.api('/api/producer/products');
+    allProducts = products;
+    if (!products.length) {
+      root.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">No products yet. Add your first item!</div>';
+      return;
+    }
+    root.innerHTML = products.map(p => `
+      <article class="card">
+        <h3>${Farmly.escapeHtml(p.name)}</h3>
+        <p class="meta">${Farmly.escapeHtml(p.category)}</p>
+        <p><strong>&euro;${Number(p.price).toFixed(2)}</strong> / ${Farmly.escapeHtml(p.unit)}</p>
+        <p class="meta">${p.stock > 0 ? `${p.stock} in stock` : '<span class="badge badge-blocked">Out of stock</span>'}</p>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openProductModal(${p.id})">Edit</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="deleteProduct(${p.id}, this)">Delete</button>
+        </div>
+      </article>
+    `).join('');
+  } catch (e) {
+    root.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">${Farmly.escapeHtml(e.message)}</div>`;
+    Farmly.toast(e.message);
   }
-  root.innerHTML = products.map(p => `
-    <article class="card">
-      <h3>${Farmly.escapeHtml(p.name)}</h3>
-      <p class="meta">${Farmly.escapeHtml(p.category)}</p>
-      <p><strong>&euro;${Number(p.price).toFixed(2)}</strong> / ${Farmly.escapeHtml(p.unit)}</p>
-      <p class="meta">${p.stock > 0 ? `${p.stock} in stock` : '<span class="badge badge-blocked">Out of stock</span>'}</p>
-      <div style="display:flex;gap:8px;">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="openProductModal(${p.id})">Edit</button>
-        <button type="button" class="btn btn-danger btn-sm" onclick="deleteProduct(${p.id})">Delete</button>
-      </div>
-    </article>
-  `).join('');
 }
 
 function openProductModal(id = null) {
@@ -88,26 +91,35 @@ document.getElementById('product-form').addEventListener('submit', async (e) => 
     unit: document.getElementById('pm-unit').value,
     stock: Number(document.getElementById('pm-stock').value)
   };
-  try {
-    if (id) {
-      await Farmly.api(`/api/producer/products/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
-      Farmly.toast('Product updated');
-    } else {
-      await Farmly.api('/api/producer/products', { method: 'POST', body: JSON.stringify(payload) });
-      Farmly.toast('Product added');
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  await Farmly.withDisabledButton(submitBtn, async () => {
+    try {
+      if (id) {
+        await Farmly.api(`/api/producer/products/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+        Farmly.toast('Product updated');
+      } else {
+        await Farmly.api('/api/producer/products', { method: 'POST', body: JSON.stringify(payload) });
+        Farmly.toast('Product added');
+      }
+      Farmly.closeModal('product-modal');
+      loadProducts();
+    } catch (err) {
+      document.getElementById('pm-error').textContent = err.message;
     }
-    Farmly.closeModal('product-modal');
-    loadProducts();
-  } catch (err) {
-    document.getElementById('pm-error').textContent = err.message;
-  }
+  });
 });
 
-async function deleteProduct(id) {
+async function deleteProduct(id, btn) {
   if (!confirm('Delete this product?')) return;
-  await Farmly.api(`/api/producer/products/${id}`, { method: 'DELETE' });
-  Farmly.toast('Product deleted');
-  loadProducts();
+  await Farmly.withDisabledButton(btn, async () => {
+    try {
+      await Farmly.api(`/api/producer/products/${id}`, { method: 'DELETE' });
+      Farmly.toast('Product deleted');
+      loadProducts();
+    } catch (e) {
+      Farmly.toast(e.message);
+    }
+  });
 }
 
 loadProducts();

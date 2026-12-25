@@ -6,10 +6,15 @@
 {% block scripts %}
 <script>
 const PRODUCER_ID = {{ producer_id }};
+let currentProducer = null;
+let productMap = new Map();
+
 async function loadProfile() {
   const root = document.getElementById('profile-root');
   try {
     const { producer, products, reviews } = await Farmly.api(`/api/producers/${PRODUCER_ID}`);
+    currentProducer = producer;
+    productMap = new Map(products.map(pr => [String(pr.id), pr]));
     root.innerHTML = `
       <div class="card" style="margin-bottom:20px;">
         <div class="row-between">
@@ -26,14 +31,14 @@ async function loadProfile() {
       </div>
 
       <h2>Products</h2>
-      <div class="grid grid-3">
+      <div class="grid grid-3" id="producer-products">
         ${products.length ? products.map(pr => `
           <article class="card">
             <h3>${Farmly.escapeHtml(pr.name)}</h3>
             <p class="meta">${Farmly.escapeHtml(pr.description || '')}</p>
             <p><strong>&euro;${Number(pr.price).toFixed(2)}</strong> / ${Farmly.escapeHtml(pr.unit)}</p>
             <p class="meta">${pr.stock > 0 ? `${pr.stock} in stock` : '<span class="badge badge-blocked">Out of stock</span>'}</p>
-            <button type="button" class="btn btn-primary btn-sm" ${pr.stock <= 0 ? 'disabled' : ''} onclick='Farmly.addToCart(${producer.id}, ${JSON.stringify(producer.farm_name)}, ${JSON.stringify(pr)})'>Add to cart</button>
+            <button type="button" class="btn btn-primary btn-sm" ${pr.stock <= 0 ? 'disabled' : ''} data-action="add-cart" data-product-id="${pr.id}">Add to cart</button>
           </article>
         `).join('') : '<div class="empty-state">No products listed yet.</div>'}
       </div>
@@ -53,14 +58,29 @@ async function loadProfile() {
       </div>
     `;
     document.getElementById('fav-btn').addEventListener('click', async (e) => {
-      const res = await Farmly.api(`/api/favorites/${PRODUCER_ID}`, { method: 'POST' });
-      e.target.innerHTML = res.is_favorite ? '&#9829; Favourited' : '&#9825; Add to favourites';
-      Farmly.toast(res.is_favorite ? 'Saved to favourites' : 'Removed from favourites');
+      const btn = e.currentTarget;
+      await Farmly.withDisabledButton(btn, async () => {
+        try {
+          const res = await Farmly.api(`/api/favorites/${PRODUCER_ID}`, { method: 'POST' });
+          btn.innerHTML = res.is_favorite ? '&#9829; Favourited' : '&#9825; Add to favourites';
+          Farmly.toast(res.is_favorite ? 'Saved to favourites' : 'Removed from favourites');
+        } catch (err) {
+          Farmly.toast(err.message);
+        }
+      });
     });
   } catch (e) {
     root.innerHTML = `<div class="empty-state">${Farmly.escapeHtml(e.message)}</div>`;
   }
 }
+
+document.getElementById('profile-root').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action="add-cart"]');
+  if (!btn || !currentProducer) return;
+  const pr = productMap.get(btn.dataset.productId);
+  if (pr) Farmly.addToCart(currentProducer.id, currentProducer.farm_name, pr);
+});
+
 loadProfile();
 </script>
 {% endblock %}

@@ -5,8 +5,8 @@
 <p class="subtitle">Pick up ready orders and update delivery status in one tap.</p>
 
 <div class="tabs" role="tablist">
-  <button type="button" class="btn btn-primary btn-sm" id="tab-ready" role="tab">Ready to deliver</button>
-  <button type="button" class="btn btn-secondary btn-sm" id="tab-mine" role="tab">My deliveries</button>
+  <button type="button" class="btn btn-primary btn-sm" id="tab-ready" role="tab" aria-selected="true">Ready to deliver</button>
+  <button type="button" class="btn btn-secondary btn-sm" id="tab-mine" role="tab" aria-selected="false">My deliveries</button>
 </div>
 
 <div id="trans-root" class="grid grid-2">Loading...</div>
@@ -16,54 +16,73 @@
 let scope = 'ready';
 async function loadTrans() {
   const root = document.getElementById('trans-root');
-  const { orders } = await Farmly.api(`/api/transporter/orders?scope=${scope}`);
-  if (!orders.length) {
-    root.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">${scope === 'ready' ? 'No orders are ready for pickup.' : 'You have no assigned deliveries yet.'}</div>`;
-    return;
+  try {
+    const { orders } = await Farmly.api(`/api/transporter/orders?scope=${scope}`);
+    if (!orders.length) {
+      root.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">${scope === 'ready' ? 'No orders are ready for pickup.' : 'You have no assigned deliveries yet.'}</div>`;
+      return;
+    }
+    root.innerHTML = orders.map(o => `
+      <article class="card">
+        <div class="row-between">
+          <h3>${Farmly.escapeHtml(o.order_number)}</h3>
+          <span class="${Farmly.badgeClass(o.status)}">${Farmly.escapeHtml(o.status)}</span>
+        </div>
+        <p><strong>Pickup:</strong> ${Farmly.escapeHtml(o.farm_name)} (${Farmly.escapeHtml(o.pickup_location)})</p>
+        <p><strong>Drop-off:</strong> ${Farmly.escapeHtml(o.delivery_address)} (${Farmly.escapeHtml(o.member_name)})</p>
+        <p class="meta">Collect on delivery: <strong>&euro;${Number(o.total).toFixed(2)}</strong></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+          ${o.status === 'Ready' ? `<button type="button" class="btn btn-primary btn-block" onclick="pickup(${o.id}, this)">Mark as picked up</button>` : ''}
+          ${o.status === 'Picked up' ? `
+            <button type="button" class="btn btn-primary" onclick="deliver(${o.id}, this)">Mark as delivered</button>
+            <a class="btn btn-secondary" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${encodeURIComponent(o.latitude)}&mlon=${encodeURIComponent(o.longitude)}#map=12/${encodeURIComponent(o.latitude)}/${encodeURIComponent(o.longitude)}">Open in Maps</a>
+          ` : ''}
+        </div>
+      </article>
+    `).join('');
+  } catch (e) {
+    root.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">${Farmly.escapeHtml(e.message)}</div>`;
+    Farmly.toast(e.message);
   }
-  root.innerHTML = orders.map(o => `
-    <article class="card">
-      <div class="row-between">
-        <h3>${Farmly.escapeHtml(o.order_number)}</h3>
-        <span class="${Farmly.badgeClass(o.status)}">${Farmly.escapeHtml(o.status)}</span>
-      </div>
-      <p><strong>Pickup:</strong> ${Farmly.escapeHtml(o.farm_name)} (${Farmly.escapeHtml(o.pickup_location)})</p>
-      <p><strong>Drop-off:</strong> ${Farmly.escapeHtml(o.delivery_address)} (${Farmly.escapeHtml(o.member_name)})</p>
-      <p class="meta">Collect on delivery: <strong>&euro;${Number(o.total).toFixed(2)}</strong></p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-        ${o.status === 'Ready' ? `<button type="button" class="btn btn-primary btn-block" onclick="pickup(${o.id})">Mark as picked up</button>` : ''}
-        ${o.status === 'Picked up' ? `
-          <button type="button" class="btn btn-primary" onclick="deliver(${o.id})">Mark as delivered</button>
-          <a class="btn btn-secondary" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${o.latitude}&mlon=${o.longitude}#map=12/${o.latitude}/${o.longitude}">Open in Maps</a>
-        ` : ''}
-      </div>
-    </article>
-  `).join('');
 }
 
-async function pickup(id) {
-  await Farmly.api(`/api/transporter/orders/${id}/pickup`, { method: 'POST' });
-  Farmly.toast('Order marked as picked up');
-  loadTrans();
+async function pickup(id, btn) {
+  await Farmly.withDisabledButton(btn, async () => {
+    try {
+      await Farmly.api(`/api/transporter/orders/${id}/pickup`, { method: 'POST' });
+      Farmly.toast('Order marked as picked up');
+      loadTrans();
+    } catch (e) {
+      Farmly.toast(e.message);
+    }
+  });
 }
-async function deliver(id) {
-  await Farmly.api(`/api/transporter/orders/${id}/deliver`, { method: 'POST' });
-  Farmly.toast('Order marked as delivered');
+async function deliver(id, btn) {
+  await Farmly.withDisabledButton(btn, async () => {
+    try {
+      await Farmly.api(`/api/transporter/orders/${id}/deliver`, { method: 'POST' });
+      Farmly.toast('Order marked as delivered');
+      loadTrans();
+    } catch (e) {
+      Farmly.toast(e.message);
+    }
+  });
+}
+
+function setScope(nextScope) {
+  scope = nextScope;
+  const readyTab = document.getElementById('tab-ready');
+  const mineTab = document.getElementById('tab-mine');
+  const isReady = nextScope === 'ready';
+  readyTab.className = isReady ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm';
+  readyTab.setAttribute('aria-selected', String(isReady));
+  mineTab.className = isReady ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm';
+  mineTab.setAttribute('aria-selected', String(!isReady));
   loadTrans();
 }
 
-document.getElementById('tab-ready').addEventListener('click', (e) => {
-  scope = 'ready';
-  e.target.className = 'btn btn-primary btn-sm';
-  document.getElementById('tab-mine').className = 'btn btn-secondary btn-sm';
-  loadTrans();
-});
-document.getElementById('tab-mine').addEventListener('click', (e) => {
-  scope = 'mine';
-  e.target.className = 'btn btn-primary btn-sm';
-  document.getElementById('tab-ready').className = 'btn btn-secondary btn-sm';
-  loadTrans();
-});
+document.getElementById('tab-ready').addEventListener('click', () => setScope('ready'));
+document.getElementById('tab-mine').addEventListener('click', () => setScope('mine'));
 loadTrans();
 </script>
 {% endblock %}

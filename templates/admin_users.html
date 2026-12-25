@@ -39,50 +39,65 @@
 <script>
 let roleFilter = 'all';
 let pendingUserId = null;
+let userMap = new Map();
 
 async function loadUsers() {
-  const q = encodeURIComponent(document.getElementById('admin-search').value.trim());
-  const { users } = await Farmly.api(`/api/admin/users?q=${q}&role=${roleFilter}`);
   const tbody = document.getElementById('users-tbody');
-  if (!users.length) {
-    tbody.innerHTML = '<tr><td colspan="5">No users match your filter.</td></tr>';
-    return;
-  }
-  tbody.innerHTML = users.map(u => `
-    <tr>
-      <td><strong>${Farmly.escapeHtml(u.full_name)}</strong></td>
-      <td>${Farmly.escapeHtml(u.email)}</td>
-      <td>${Farmly.escapeHtml(u.role)}</td>
-      <td><span class="${Farmly.badgeClass(u.is_blocked ? 'blocked' : 'active')}">${u.is_blocked ? 'Blocked' : 'Active'}</span></td>
-      <td>
-        ${u.role !== 'admin' ? `<button type="button" class="btn ${u.is_blocked ? 'btn-primary' : 'btn-danger'} btn-sm" onclick='askToggle(${u.id}, ${JSON.stringify(u.full_name)}, ${u.is_blocked})'>${u.is_blocked ? 'Unblock' : 'Block'}</button>` : '<span class="meta">Protected</span>'}
-      </td>
-    </tr>
-  `).join('');
-}
-
-function askToggle(id, name, isBlocked) {
-  pendingUserId = id;
-  document.getElementById('block-title').textContent = isBlocked ? 'Unblock user?' : 'Block user?';
-  document.getElementById('block-message').textContent = isBlocked
-    ? `Restore sign-in access for ${name}?`
-    : `Block ${name}? They will no longer be able to sign in until unblocked.`;
-  const btn = document.getElementById('confirm-block-btn');
-  btn.className = isBlocked ? 'btn btn-primary' : 'btn btn-danger';
-  btn.textContent = isBlocked ? 'Unblock' : 'Block';
-  Farmly.openModal('block-modal');
-}
-
-document.getElementById('confirm-block-btn').addEventListener('click', async () => {
-  if (!pendingUserId) return;
+  const q = encodeURIComponent(document.getElementById('admin-search').value.trim());
   try {
-    await Farmly.api(`/api/admin/users/${pendingUserId}/toggle-block`, { method: 'POST' });
-    Farmly.closeModal('block-modal');
-    Farmly.toast('User status updated');
-    loadUsers();
+    const { users } = await Farmly.api(`/api/admin/users?q=${q}&role=${roleFilter}`);
+    userMap = new Map(users.map(u => [String(u.id), u]));
+    if (!users.length) {
+      tbody.innerHTML = '<tr><td colspan="5">No users match your filter.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = users.map(u => `
+      <tr>
+        <td><strong>${Farmly.escapeHtml(u.full_name)}</strong></td>
+        <td>${Farmly.escapeHtml(u.email)}</td>
+        <td>${Farmly.escapeHtml(u.role)}</td>
+        <td><span class="${Farmly.badgeClass(u.is_blocked ? 'blocked' : 'active')}">${u.is_blocked ? 'Blocked' : 'Active'}</span></td>
+        <td>
+          ${u.role !== 'admin' ? `<button type="button" class="btn ${u.is_blocked ? 'btn-primary' : 'btn-danger'} btn-sm" data-action="toggle-user" data-user-id="${u.id}">${u.is_blocked ? 'Unblock' : 'Block'}</button>` : '<span class="meta">Protected</span>'}
+        </td>
+      </tr>
+    `).join('');
   } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="5">${Farmly.escapeHtml(e.message)}</td></tr>`;
     Farmly.toast(e.message);
   }
+}
+
+document.getElementById('users-tbody').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action="toggle-user"]');
+  if (!btn) return;
+  const user = userMap.get(btn.dataset.userId);
+  if (!user) return;
+  pendingUserId = user.id;
+  const isBlocked = Boolean(user.is_blocked);
+  document.getElementById('block-title').textContent = isBlocked ? 'Unblock user?' : 'Block user?';
+  document.getElementById('block-message').textContent = isBlocked
+    ? `Restore sign-in access for ${user.full_name}?`
+    : `Block ${user.full_name}? They will no longer be able to sign in until unblocked.`;
+  const confirmBtn = document.getElementById('confirm-block-btn');
+  confirmBtn.className = isBlocked ? 'btn btn-primary' : 'btn btn-danger';
+  confirmBtn.textContent = isBlocked ? 'Unblock' : 'Block';
+  Farmly.openModal('block-modal');
+});
+
+document.getElementById('confirm-block-btn').addEventListener('click', async (e) => {
+  if (!pendingUserId) return;
+  const btn = e.currentTarget;
+  await Farmly.withDisabledButton(btn, async () => {
+    try {
+      await Farmly.api(`/api/admin/users/${pendingUserId}/toggle-block`, { method: 'POST' });
+      Farmly.closeModal('block-modal');
+      Farmly.toast('User status updated');
+      loadUsers();
+    } catch (err) {
+      Farmly.toast(err.message);
+    }
+  });
 });
 
 document.querySelectorAll('#role-chips .chip').forEach(ch => {
@@ -93,7 +108,7 @@ document.querySelectorAll('#role-chips .chip').forEach(ch => {
     loadUsers();
   });
 });
-document.getElementById('admin-search').addEventListener('input', loadUsers);
+document.getElementById('admin-search').addEventListener('input', Farmly.debounce(loadUsers));
 loadUsers();
 </script>
 {% endblock %}

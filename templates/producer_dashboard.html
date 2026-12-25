@@ -9,33 +9,40 @@
 <script>
 async function loadPending() {
   const root = document.getElementById('pending-root');
-  const { orders } = await Farmly.api('/api/producer/orders?status=Pending');
-  if (!orders.length) {
-    root.innerHTML = '<div class="empty-state">No pending orders right now.</div>';
-    return;
-  }
-  root.innerHTML = orders.map(o => `
-    <article class="card">
-      <div class="row-between">
-        <h3>${Farmly.escapeHtml(o.order_number)} &middot; ${Farmly.escapeHtml(o.member_name)}</h3>
-        <span class="${Farmly.badgeClass(o.status)}">${Farmly.escapeHtml(o.status)}</span>
-      </div>
-      <p class="meta">Deliver to: ${Farmly.escapeHtml(o.delivery_address)} &middot; Total: <strong>&euro;${Number(o.total).toFixed(2)}</strong></p>
-      <ul style="margin:8px 0 14px;padding-left:18px;">
-        ${o.items.map(i => `<li>${i.quantity} &times; ${Farmly.escapeHtml(i.product_name)}</li>`).join('')}
-      </ul>
-      <button type="button" class="btn btn-primary" onclick="markReady(${o.id})">Mark as ready</button>
-    </article>
-  `).join('');
-}
-async function markReady(id) {
   try {
-    await Farmly.api(`/api/producer/orders/${id}/ready`, { method: 'POST' });
-    Farmly.toast('Order marked as Ready for transporters');
-    loadPending();
+    const { orders } = await Farmly.api('/api/producer/orders?status=Pending');
+    if (!orders.length) {
+      root.innerHTML = '<div class="empty-state">No pending orders right now.</div>';
+      return;
+    }
+    root.innerHTML = orders.map(o => `
+      <article class="card">
+        <div class="row-between">
+          <h3>${Farmly.escapeHtml(o.order_number)} &middot; ${Farmly.escapeHtml(o.member_name)}</h3>
+          <span class="${Farmly.badgeClass(o.status)}">${Farmly.escapeHtml(o.status)}</span>
+        </div>
+        <p class="meta">Deliver to: ${Farmly.escapeHtml(o.delivery_address)} &middot; Total: <strong>&euro;${Number(o.total).toFixed(2)}</strong></p>
+        <ul style="margin:8px 0 14px;padding-left:18px;">
+          ${o.items.map(i => `<li>${i.quantity} &times; ${Farmly.escapeHtml(i.product_name)}</li>`).join('')}
+        </ul>
+        <button type="button" class="btn btn-primary" onclick="markReady(${o.id}, this)">Mark as ready</button>
+      </article>
+    `).join('');
   } catch (e) {
+    root.innerHTML = `<div class="empty-state">${Farmly.escapeHtml(e.message)}</div>`;
     Farmly.toast(e.message);
   }
+}
+async function markReady(id, btn) {
+  await Farmly.withDisabledButton(btn, async () => {
+    try {
+      await Farmly.api(`/api/producer/orders/${id}/ready`, { method: 'POST' });
+      Farmly.toast('Order marked as Ready for transporters');
+      loadPending();
+    } catch (e) {
+      Farmly.toast(e.message);
+    }
+  });
 }
 loadPending();
 </script>

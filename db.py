@@ -1,6 +1,8 @@
 import os
 import sqlite3
 from pathlib import Path
+
+from flask import current_app, g
 from werkzeug.security import generate_password_hash
 
 DEFAULT_DB_PATH = os.environ.get("FARMLY_DB_PATH", str(Path(__file__).parent / "farmly.db"))
@@ -8,22 +10,59 @@ SCHEMA_PATH = Path(__file__).parent / "schema.sql"
 
 
 def get_db_connection(db_path=None):
-    conn = sqlite3.connect(db_path or DEFAULT_DB_PATH)
+    """Open a configured SQLite connection with foreign keys and busy timeout."""
+    conn = sqlite3.connect(db_path or DEFAULT_DB_PATH, timeout=5.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA busy_timeout = 5000;")
     return conn
+
+
+def get_db():
+    """Return a request-scoped SQLite connection stored on Flask's g object."""
+    if "db" not in g:
+        g.db = get_db_connection(current_app.config.get("DB_PATH"))
+    return g.db
+
+
+def close_db(_exc=None):
+    """Close the request-scoped SQLite connection at app context teardown."""
+    conn = g.pop("db", None)
+    if conn is not None:
+        conn.close()
+
+
+def attach_order_items(conn, orders):
+    """Batch-load order_items for a list of order dicts (avoids N+1 queries)."""
+    if not orders:
+        return orders
+    order_ids = [o["id"] for o in orders]
+    placeholders = ",".join("?" for _ in order_ids)
+    rows = conn.execute(
+        f"SELECT * FROM order_items WHERE order_id IN ({placeholders}) ORDER BY id ASC",
+        order_ids,
+    ).fetchall()
+    items_by_order = {oid: [] for oid in order_ids}
+    for row in rows:
+        items_by_order[row["order_id"]].append(dict(row))
+    for order in orders:
+        order["items"] = items_by_order[order["id"]]
+    return orders
 
 
 def init_db(db_path=None, seed=True):
     conn = get_db_connection(db_path)
-    with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
-        conn.executescript(f.read())
-    if seed:
-        existing = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        if existing == 0:
-            seed_db(conn)
-    conn.commit()
-    conn.close()
+    try:
+        conn.execute("PRAGMA journal_mode = WAL;")
+        with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
+            conn.executescript(f.read())
+        if seed:
+            existing = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+            if existing == 0:
+                seed_db(conn)
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def seed_db(conn):
