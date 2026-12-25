@@ -40,7 +40,6 @@ def test_rbac_blocks_wrong_role(client):
 
 
 def test_end_to_end_order_workflow(client):
-    def test_end_to_end_order_workflow(client):
     # Member places order
     assert login(client, "donald@farmly.gr", "NYC_Password123!").status_code == 200
     producers = client.get("/api/producers").get_json()["producers"]
